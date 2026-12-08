@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>অনলাইন মেমো জেনারেটর</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;700&display=swap');
+
+        body { font-family: 'Hind Siliguri', sans-serif; background: #f0f2f5; padding: 15px; margin: 0; }
+        .input-panel { max-width: 800px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        
+        #memo-container { display: none; text-align: center; margin-top: 15px; }
+        #memo-template { 
+            width: 148mm; height: 210mm; background: white; 
+            margin: 0 auto; position: relative; box-sizing: border-box;
+            padding: 0.15in; border: 1px solid #ccc; text-align: left;
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        .bn-num { font-family: 'Hind Siliguri', sans-serif; font-weight: 700; }
+
+        .banner-box { 
+            width: 100%; 
+            aspect-ratio: 1200 / 320; 
+            margin-bottom: 8px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            overflow: hidden;
+            background: #fff;
+            border: 1px solid #ddd;
+        }
+        .header-img { width: 100%; height: 100%; object-fit: fill; display: none; }
+
+        @media print {
+            @page { size: A5; margin: 0; }
+            body { background: none; padding: 0; margin: 0; }
+            .input-panel, #btn-print-group { display: none !important; }
+            #memo-container { display: block !important; margin: 0 !important; }
+            #memo-template { display: flex !important; margin: 0 !important; border: none; width: 148mm; height: 210mm; padding: 0.15in; }
+        }
+
+        .info-section { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 15px; font-weight: bold; }
+        .customer-info { flex: 1; line-height: 1.5; }
+        
+        .info-table { width: auto; display: inline-table; margin-top: 0; flex-grow: 0; table-layout: auto; }
+        .info-table td { border: none; padding: 0; text-align: left; font-size: 15px; line-height: 1.5; }
+        .info-table td.label { width: 60px; font-weight: bold; }
+        .info-table td.colon { width: 15px; text-align: center; font-weight: bold; }
+        .info-table td.value { font-weight: normal; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 2px; flex-grow: 1; table-layout: fixed; }
+        th, td { border: 1px solid #000; padding: 3px 2px; text-align: center; font-size: 13.5px; line-height: 1.1; }
+        th { background: #f2f2f2; }
+        .text-right { text-align: right; padding-right: 8px; }
+        .total-row td { font-weight: bold; padding: 4px 3px; }
+
+        .footer { margin-top: auto; display: flex; justify-content: space-between; padding-top: 35px; padding-bottom: 15px; }
+        .signature-box { text-align: center; width: 160px; font-size: 14px; }
+        .sign-name { color: #000000; font-weight: bold; margin-bottom: 2px; font-size: 17px; height: 24px; }
+        .signature-line { border-top: 1px dashed #000; width: 100%; padding-top: 3px; font-weight: bold; }
+
+        .btn { background: #28a745; color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 5px; margin-top: 10px; font-weight: bold; }
+        
+        /* Floating Label Styles */
+        .form-group {
+            position: relative;
+            margin-bottom: 15px;
+        }
+        input, select { 
+            width: 100%;
+            padding: 12px 10px 6px 10px; 
+            border: 1px solid #ddd; 
+            border-radius: 4px; 
+            font-family: 'Hind Siliguri'; 
+            box-sizing: border-box; 
+            outline: none;
+            background: transparent;
+            font-size: 14px;
+        }
+        .form-group label {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: white;
+            padding: 0 4px;
+            color: #999;
+            transition: 0.2s ease all;
+            pointer-events: none;
+            font-family: 'Hind Siliguri';
+            font-size: 14px;
+        }
+        /* Input focus state & when placeholder is hidden */
+        input:focus + label,
+        input:not(:placeholder-shown) + label,
+        select:focus + label,
+        select:not([value=""]) + label,
+        .has-value + label {
+            top: 0;
+            font-size: 12px;
+            color: #28a745;
+            font-weight: bold;
+        }
+        /* Specific handling for Date/Time/File inputs to always float */
+        input[type="date"] + label,
+        input[type="time"] + label,
+        input[type="file"] + label {
+            top: 0;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .row { display: flex; gap: 5px; margin-bottom: 0px; }
+        .row .form-group { flex: 1; }
+        .product-select-container { display: flex; flex: 3; gap: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="input-panel">
+    <h2 style="margin-top: 0; text-align: center;">অনলাইন মেমো জেনারেটর</h2>
+
+    <div class="form-group">
+        <input type="file" id="bannerUpload" accept="image/*" onchange="handleBannerUpload(this)">
+        <label for="bannerUpload">দোকানের ব্যানার / ইমেজ আপলোড করুন- সাইজ:(১২০৭*৩৬৪)</label>
+    </div>
+    
+    <div class="row">
+        <div class="form-group">
+            <input type="date" id="memoDate" placeholder=" ">
+            <label for="memoDate">মেমোর তারিখ</label>
+        </div>
+        <div class="form-group">
+            <input type="time" id="memoTime" placeholder=" ">
+            <label for="memoTime">মেমোর সময়</label>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="form-group">
+            <input type="text" id="custName" placeholder=" ">
+            <label for="custName">ক্রেতার নাম</label>
+        </div>
+        <div class="form-group">
+            <input type="text" id="custMobile" placeholder=" ">
+            <label for="custMobile">মোবাইল নম্বর</label>
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <input type="text" id="custAddr" placeholder=" ">
+        <label for="custAddr">ঠিকানা</label>
+    </div>
+    
+    <div id="itemRows">
+        <div class="row">
+            <div class="product-select-container">
+                <div class="form-group" style="flex: 1;">
+                    <select class="desc-select" onchange="toggleCustomInput(this)">
+                        <option value=""></option>
+                        <option value="সিঙ্গেল ফটোকপি (A4)">সিঙ্গেল ফটোকপি (A4)</option>
+                        <option value="ডবল ফটোকপি (A4)">ডবল ফটোকপি (A4)</option>
+                        <option value="সিঙ্গেল ফটোকপি (Lg)">সিঙ্গেল ফটোকপি (Lg)</option>
+                        <option value="ডবল ফটোকপি (Lg)">ডবল ফটোকপি (Lg)</option>
+                        <option value="কালার প্রিন্ট (A4)">কালার প্রিন্ট (A4)</option>
+                        <option value="কালার প্রিন্ট (Lg)">কালার প্রিন্ট (Lg)</option>
+                        <option value="সাদাকালো প্রিন্ট (A4)">সাদাকালো প্রিন্ট (A4)</option>
+                        <option value="সাদাকালো প্রিন্ট (Lg)">সাদাকালো প্রিন্ট (Lg)</option>
+                        <option value="প্রশ্নপত্র টাইপ">প্রশ্নপত্র টাইপ</option>
+                        <option value="others">অন্যান্য...</option>
+                    </select>
+                    <label>পণ্য সিলেক্ট করুন</label>
+                </div>
+                <div class="form-group desc-custom-wrap" style="flex: 1; display: none;">
+                    <input type="text" placeholder=" " class="desc-custom">
+                    <label>পণ্যের নাম লিখুন</label>
+                </div>
+            </div>
+            <div class="form-group">
+                <input type="number" step="0.01" placeholder=" " class="qty" oninput="calcTotal()">
+                <label>পরিমাণ</label>
+            </div>
+            <div class="form-group">
+                <input type="number" step="0.01" placeholder=" " class="rate" oninput="calcTotal()">
+                <label>দর</label>
+            </div>
+        </div>
+    </div>
+    
+    <button class="btn" onclick="addRow()">+ পণ্য যোগ করুন</button>
+    
+    <div class="row" style="margin-top:15px; border-top:1px solid #ddd; padding-top:15px;">
+        <div class="form-group">
+            <input type="number" id="discount" placeholder=" " oninput="calcTotal()">
+            <label>ছাড় (টাকা)</label>
+        </div>
+        <div class="form-group">
+            <input type="number" id="paid" placeholder=" " oninput="calcTotal()">
+            <label>জমা (টাকা)</label>
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <input type="text" id="sellerName" placeholder=" ">
+        <label for="sellerName">বিক্রেতার নাম (স্বাক্ষরের জন্য)</label>
+    </div>
+    
+    <button class="btn" onclick="showPreview()" style="width: 100%; background: #007bff;">প্রিভিউ দেখুন</button>
+</div>
+
+<div id="memo-container">
+    <div id="btn-print-group" style="margin-bottom: 10px;">
+        <button class="btn" style="background: #e67e22;" onclick="window.print()">প্রিন্ট করুন</button>
+        <button class="btn" style="background:#7f8c8d" onclick="document.getElementById('memo-container').style.display='none'">এডিট করুন</button>
+    </div>
+
+    <div id="memo-template">
+        <div class="banner-box" id="bannerPlaceholder">
+            <img src="" id="previewHeader" class="header-img">
+        </div>
+
+        <div class="info-section">
+            <div class="customer-info">
+                <table class="info-table">
+                    <tr>
+                        <td class="label">নাম</td>
+                        <td class="colon">:</td>
+                        <td class="value"><span id="pName"></span></td>
+                    </tr>
+                    <tr>
+                        <td class="label">মোবাইল</td>
+                        <td class="colon">:</td>
+                        <td class="value"><span id="pMobile"></span></td>
+                    </tr>
+                    <tr>
+                        <td class="label">ঠিকানা</td>
+                        <td class="colon">:</td>
+                        <td class="value"><span id="pAddr"></span></td>
+                    </tr>
+                </table>
+            </div>
+            <div style="text-align: right; line-height: 1.5;">
+                <strong>তারিখ:</strong> <span id="pDate" class="bn-num"></span><br>
+                <strong>সময়:</strong> <span id="pTime" class="bn-num"></span>
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr><th width="8%">নং</th><th width="47%">মালের বিবরণ</th><th width="15%">পরিমাণ</th><th width="15%">দর</th><th width="15%">টাকা</th></tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+            <tfoot class="total-row">
+                <tr>
+                    <td colspan="3" rowspan="4" style="text-align:left; vertical-align:top; padding:5px; font-size: 13.5px;">
+                        <strong>কথায়:</strong> <span id="pInWords"></span>
+                    </td>
+                    <td class="text-right">মোট টাকা</td>
+                    <td id="pSubTotal" class="bn-num"></td>
+                </tr>
+                <tr><td class="text-right">ছাড় (-)</td><td id="pDiscount" class="bn-num"></td></tr>
+                <tr><td class="text-right">জমা</td><td id="pPaid" class="bn-num"></td></tr>
+                <tr><td class="text-right">বাকি</td><td id="pDue" class="bn-num" style="color:red"></td></tr>
+            </tfoot>
+        </table>
+
+        <div class="footer">
+            <div class="signature-box">
+                <div class="sign-name"></div>
+                <div class="signature-line">ক্রেতার স্বাক্ষর</div>
+            </div>
+            <div class="signature-box">
+                <div class="sign-name" id="pSellerSign"></div>
+                <div class="signature-line">বিক্রেতার স্বাক্ষর</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const bnNums = ['০','১','২','৩','৪','৫','৬','৭','৮','৯'];
+    let currentBannerUrl = "";
+
+    function handleBannerUpload(input) {
+        const file = input.files[0];
+        const previewImg = document.getElementById('previewHeader');
+        if (currentBannerUrl) {
+            URL.revokeObjectURL(currentBannerUrl);
+            currentBannerUrl = "";
+        }
+        if (file) {
+            currentBannerUrl = URL.createObjectURL(file);
+            previewImg.src = currentBannerUrl;
+            previewImg.style.display = 'block';
+        } else {
+            previewImg.removeAttribute('src');
+            previewImg.style.display = 'none';
+        }
+    }
+    
+    function toBnNum(num) { 
+        if(num === undefined || num === null) return '০';
+        let str = typeof num === 'number' ? num.toFixed(2) : num.toString();
+        if(str.endsWith('.00')) str = str.substring(0, str.length - 3);
+        return str.split('').map(d => bnNums[d] || d).join(''); 
+    }
+
+    function checkSelectValue(selectElement) {
+        if (selectElement.value !== "") {
+            selectElement.classList.add('has-value');
+        } else {
+            selectElement.classList.remove('has-value');
+        }
+    }
+
+    window.onload = function() {
+        const now = new Date();
+        
+        const day = ("0" + now.getDate()).slice(-2);
+        const month = ("0" + (now.getMonth() + 1)).slice(-2);
+        const today = now.getFullYear() + "-" + month + "-" + day;
+        document.getElementById('memoDate').value = today;
+        
+        const hours = ("0" + now.getHours()).slice(-2);
+        const minutes = ("0" + now.getMinutes()).slice(-2);
+        document.getElementById('memoTime').value = hours + ":" + minutes;
+
+        document.querySelectorAll('select').forEach(select => {
+            select.addEventListener('change', () => checkSelectValue(select));
+            checkSelectValue(select);
+        });
+    };
+
+    function numberToBanglaWords(amount) {
+        if (amount == 0) return "শূন্য";
+        const units = ['', 'এক', 'দুই', 'তিন', 'চার', 'পাঁচ', 'ছয়', 'সাত', 'আট', 'নয়'];
+        const teens = ['দশ', 'এগারো', 'বারো', 'তেরো', 'চৌদ্দ', 'পনেরো', 'ষোলো', 'সতেরো', 'আঠারো', 'উনিশ'];
+        const tens = ['', '', 'বিশ', 'ত্রিশ', 'চল্লিশ', 'পঞ্চাশ', 'ষাট', 'সত্তর', 'আশি', 'নব্বই'];
+        const unique = {21:'একুশ',22:'বাইশ',23:'তেইশ',24:'চব্বিশ',25:'পঁচিশ',26:'ছাব্বিশ',27:'সাতাশ',28:'আটাশ',29:'উনত্রিশ',31:'একত্রিশ',32:'বত্রিশ',33:'তেত্রিশ',34:'চৌত্রিশ',35:'পঁয়ত্রিশ',36:'ছত্রিশ',37:'সাঁইত্রিশ',38:'আটত্রিশ',39:'উনচলлях',41:'একচল্লিশ',42:'বিয়াল্লিশ',43:'তেতাল্লিশ',44:'চুয়াল্লিশ',45:'পঁয়তাল্লিশ',46:'ছেচল্লিশ',47:'সাচল্লিশ',48:'আটচল্লিশ',49:'উনপঞ্চাশ',51:'একান্ন',52:'বায়ান্ন',53:'তিপ্পান্ন',54:'চুয়ান্ন',55:'পঞ্চান্ন',56:'ছাপ্পান্ন',57:'সাতান্ন',58:'আটান্ন',59:'উনষাট',61:'একষট্টি',62:'বাষট্টি',63:'তেষট্টি',64:'চৌষট্টি',65:'পঁয়ষট্টি',66:'ছেষট্টি',67:'সাতষট্টি',68:'আটষট্টি',69:'উনসত্তর',71:'একাত্তর',72:'বাহাত্তর',73:'তেয়াত্তর',74:'চুয়াত্তর',75:'পঁচাত্তর',76:'ছিয়াত্তর',77:'সাতাত্তর',78:'আটাত্তর',79:'উনআশি',81:'একাশি',82:'বিরাশি',83:'তিরাশি',84:'চৌরাশি',85:'পঁচাশী',86:'ছিয়াশি',87:'সাতাশি',88:'আটাশি',89:'উননব্বই',91:'একানব্বই',92:'বিরানব্বই',93:'তিরানব্বই',94:'চুরানব্বই',95:'পঁচানব্বই',96:'ছিয়ানব্বই',97:'সাতানব্বই',98:'আটানব্বই',99:'নিরানব্বই'};
+
+        function convertSection(n) {
+            if (unique[n]) return unique[n];
+            let res = "";
+            if (n >= 100) { res += units[Math.floor(n / 100)] + "শত "; n %= 100; }
+            if (unique[n]) { res += unique[n]; }
+            else if (n >= 20) { res += tens[Math.floor(n / 10)]; if (n % 10 > 0) res += units[n % 10]; }
+            else if (n >= 10) { res += teens[n - 10]; }
+            else if (n > 0) { res += units[n]; }
+            return res;
+        }
+
+        let taka = Math.floor(amount);
+        let poisa = Math.round((amount - taka) * 100);
+        let words = "";
+        if (taka >= 10000000) { words += convertSection(Math.floor(taka / 10000000)) + " কোটি "; taka %= 10000000; }
+        if (taka >= 100000) { words += convertSection(Math.floor(taka / 100000)) + " লক্ষ "; taka %= 100000; }
+        if (taka >= 1000) { words += convertSection(Math.floor(taka / 1000)) + " হাজার "; taka %= 1000; }
+        words += convertSection(taka);
+        let result = words.trim() + " টাকা";
+        if (poisa > 0) { result += " " + convertSection(poisa).trim() + " পয়সা"; }
+        return result + " মাত্র";
+    }
+
+function toggleCustomInput(selectElement) {
+    checkSelectValue(selectElement);
+    
+    // ডুপ্লিকেট পণ্য চেক করার লজিক
+    if (selectElement.value !== "" && selectElement.value !== "others") {
+        let isDuplicate = false;
+        document.querySelectorAll('#itemRows .desc-select').forEach(sel => {
+            // নিজের ড্রপডাউন বাদে অন্য ড্রপডাউনগুলোর সাথে ভ্যালু মিলিয়ে দেখবে
+            if (sel !== selectElement && sel.value === selectElement.value) {
+                isDuplicate = true;
+            }
+        });
+        
+        if (isDuplicate) {
+            alert("এই পণ্যটি ইতিমধ্যে সিলেক্ট করা হয়েছে! দয়া করে অন্য পণ্য বেছে নিন।");
+            selectElement.value = ""; // ড্রপডাউন খালি করে দেবে
+            checkSelectValue(selectElement);
+            return; // ফাংশন এখানেই শেষ করবে
+        }
+    }
+
+    const container = selectElement.closest('.product-select-container');
+    const customWrap = container.querySelector('.desc-custom-wrap');
+    const customInput = container.querySelector('.desc-custom');
+    if (selectElement.value === 'others') {
+        customWrap.style.display = 'block';
+        customInput.focus();
+    } else {
+        customWrap.style.display = 'none';
+        customInput.value = '';
+    }
+}
+
+function addRow() {
+    const div = document.createElement('div');
+    div.className = 'row';
+    div.style.position = 'relative'; 
+    div.style.marginBottom = '15px'; // প্রতিটি রো-এর মাঝে ফাঁকা রাখার জন্য
+    div.innerHTML = `
+        <div class="product-select-container">
+            <div class="form-group" style="flex: 1;">
+                <select class="desc-select" onchange="toggleCustomInput(this)">
+                    <option value=""></option>
+                    <option value="সিঙ্গেল ফটোকপি (A4)">সিঙ্গেল ফটোকপি (A4)</option>
+                    <option value="ডবল ফটোকপি (A4)">ডবল ফটোকপি (A4)</option>
+                    <option value="সিঙ্গেল ফটোকপি (Lg)">সিঙ্গেল ফটোকপি (Lg)</option>
+                    <option value="ডবল ফটোকপি (Lg)">ডবল ফটোকপি (Lg)</option>
+                    <option value="কালার প্রিন্ট (A4)">কালার প্রিন্ট (A4)</option>
+                    <option value="কালার প্রিন্ট (Lg)">কালার প্রিন্ট (Lg)</option>
+                    <option value="সাদাকালো প্রিন্ট (A4)">সাদাকালো প্রিন্ট (A4)</option>
+                    <option value="সাদাকালো প্রিন্ট (Lg)">সাদাকালো প্রিন্ট (Lg)</option>
+                    <option value="প্রশ্নপত্র টাইপ">প্রশ্নপত্র টাইপ</option>
+                    <option value="others">অন্যান্য...</option>
+                </select>
+                <label>পণ্য সিলেক্ট করুন</label>
+            </div>
+            <div class="form-group desc-custom-wrap" style="flex: 1; display: none;">
+                <input type="text" placeholder=" " class="desc-custom">
+                <label>পণ্যের নাম লিখুন</label>
+            </div>
+        </div>
+        <div class="form-group">
+            <input type="number" step="0.01" placeholder=" " class="qty" oninput="calcTotal()">
+            <label>পরিমাণ</label>
+        </div>
+        <div class="form-group">
+            <input type="number" step="0.01" placeholder=" " class="rate" oninput="calcTotal()">
+            <label>দর</label>
+        </div>
+        <!-- পজিশন এবং জাস্ট ক্লিক অ্যাকশন ফিক্স করা ক্রস বাটন -->
+        <span onclick="this.parentElement.remove(); calcTotal();" style="position: absolute; right: -5px; top: -10px; color: red; font-size: 22px; font-weight: bold; cursor: pointer; user-select: none; z-index: 99; line-height: 1;">×</span>
+    `;
+    document.getElementById('itemRows').appendChild(div);
+    
+    const newSelect = div.querySelector('select');
+    newSelect.addEventListener('change', () => checkSelectValue(newSelect));
+}    function calcTotal() {
+        let subtotal = 0;
+        document.querySelectorAll('#itemRows .row').forEach(row => {
+            const q = parseFloat(row.querySelector('.qty').value) || 0;
+            const r = parseFloat(row.querySelector('.rate').value) || 0;
+            subtotal += (q * r);
+        });
+        let disc = parseFloat(document.getElementById('discount').value) || 0;
+        let paid = parseFloat(document.getElementById('paid').value) || 0;
+        let final = subtotal - disc;
+        return { subtotal, disc, paid, due: final - paid, final };
+    }
+
+    function showPreview() {
+        const data = calcTotal();
+        
+        const inputDateVal = document.getElementById('memoDate').value;
+        const inputTimeVal = document.getElementById('memoTime').value;
+        
+        let displayDate = "...................";
+        let displayTime = "...................";
+        
+        if(inputDateVal) {
+            const dateParts = inputDateVal.split('-');
+            const y = parseInt(dateParts[0]), m = parseInt(dateParts[1]), d = parseInt(dateParts[2]);
+            displayDate = (d<10?'০':'')+toBnNum(d)+"/"+(m<10?'০':'')+toBnNum(m)+"/"+toBnNum(y)+"ইং";
+        }
+        
+        if(inputTimeVal) {
+            const timeParts = inputTimeVal.split(':');
+            let h = parseInt(timeParts[0]);
+            const min = parseInt(timeParts[1]);
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            displayTime = toBnNum(h) + ":" + (min<10?'০':'')+toBnNum(min) + " " + ampm;
+        }
+
+        document.getElementById('pDate').innerText = displayDate;
+        document.getElementById('pTime').innerText = displayTime;
+
+        document.getElementById('pName').innerText = document.getElementById('custName').value || "....................................................................................................";
+        document.getElementById('pMobile').innerText = document.getElementById('custMobile').value || "....................................................................................................";
+        document.getElementById('pAddr').innerText = document.getElementById('custAddr').value || "....................................................................................................";
+        document.getElementById('pSellerSign').innerText = document.getElementById('sellerName').value;
+
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+        let count = 0;
+        document.querySelectorAll('#itemRows .row').forEach((row) => {
+            const selectVal = row.querySelector('.desc-select').value;
+            const customVal = row.querySelector('.desc-custom').value;
+            
+            const desc = (selectVal === 'others') ? customVal : selectVal;
+            
+            const q = parseFloat(row.querySelector('.qty').value) || 0;
+            const r = parseFloat(row.querySelector('.rate').value) || 0;
+            if(desc) {
+                count++;
+                tbody.innerHTML += `<tr>
+    <td class="bn-num">${toBnNum(count)}</td>
+    <td style="text-align:left; padding-left:10px;">${desc}</td>
+    <td class="bn-num">${q > 0 ? toBnNum(q) : ''}</td>
+    <td class="bn-num">${r > 0 ? toBnNum(r) : ''}</td>
+    <td class="bn-num">${(q*r) > 0 ? toBnNum(q*r) : ''}</td>
+</tr>`;
+            }
+        });
+
+        for (let i = count + 1; i <= 10; i++) {
+            tbody.innerHTML += `<tr style="height:34px;"><td class="bn-num">${toBnNum(i)}</td><td>&nbsp;</td><td></td><td></td><td></td></tr>`;
+        }
+
+        document.getElementById('pSubTotal').innerText = toBnNum(data.subtotal) + "/-";
+        document.getElementById('pDiscount').innerText = toBnNum(data.disc) + "/-";
+        document.getElementById('pPaid').innerText = toBnNum(data.paid) + "/-";
+        document.getElementById('pDue').innerText = toBnNum(data.due) + "/-";
+        document.getElementById('pInWords').innerText = numberToBanglaWords(data.final);
+        
+        document.getElementById('memo-container').style.display = 'block';
+    }
+</script>
+</body>
+</html>
